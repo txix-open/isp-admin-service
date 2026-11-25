@@ -89,6 +89,7 @@ func (c Download) Audit(ctx context.Context, req domain.AuditPageRequest, w http
 //	@Summary	Скачать матрицу ролей в csv
 //	@Accept		json
 //	@Produce	text/csv
+//	@Param		body	body	domain.RoleAllRequest	true	"Тело запроса"
 //	@Success	200
 //	@Failure	500	{object}	apierrors.Error	"Внутренняя ошибка сервиса ```{errorCode: -1}```"
 //	@Router		/role/download [POST]

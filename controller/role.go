@@ -35,6 +35,7 @@ func NewRole(roleService roleService) Role {
 //	@Accept			json
 //	@Produce		json
 //	@Param			X-AUTH-ADMIN	header		string	true	"Токен администратора"
+//	@Param			body			body		domain.RoleAllRequest	true	"Тело запроса"
 //	@Success		200				{array}		domain.Role
 //	@Failure		400				{object}	apierrors.Error
 //	@Failure		500				{object}	apierrors.Error
