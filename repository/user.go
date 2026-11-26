@@ -157,7 +157,7 @@ func (u User) UpsertByOauthUserId(ctx context.Context, user entity.User) (*entit
 	return &result, nil
 }
 
-func (u User) GetUsers(ctx context.Context, req domain.UsersPageRequest) ([]entity.User, error) {
+func (u User) GetUsers(ctx context.Context, req entity.UsersPageRequest) ([]entity.User, error) {
 	ctx = sql_metrics.OperationLabelToContext(ctx, "User.GetUsers")
 
 	q := query.New().
@@ -394,7 +394,7 @@ func (u User) UpdateLastActiveAt(ctx context.Context, userId int64, lastActiveAt
 	return nil
 }
 
-func reqUsersQuery(q squirrel.SelectBuilder, reqQuery *domain.UserQuery) squirrel.SelectBuilder {
+func reqUsersQuery(q squirrel.SelectBuilder, reqQuery *entity.UserQuery) squirrel.SelectBuilder {
 	if reqQuery == nil {
 		return q
 	}

@@ -36,3 +36,19 @@ type UpdateUser struct {
 	Email       string
 	Description string
 }
+
+type UsersPageRequest struct {
+	Limit  uint64
+	Offset uint64
+	Order  *OrderParams
+	Query  *UserQuery
+}
+
+type UserQuery struct {
+	Id                   *int
+	UserId               []int
+	Description          *string
+	Email                *string
+	Roles                []int
+	LastSessionCreatedAt *DateFromToParams
+}

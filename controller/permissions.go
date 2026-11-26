@@ -7,7 +7,7 @@ import (
 )
 
 type permissionsService interface {
-	All(ctx context.Context) []domain.Permission
+	All(_ context.Context, request domain.RoleAllRequest) []domain.Permission
 }
 
 type Permissions struct {
@@ -30,6 +30,6 @@ func NewPermissions(permissionsService permissionsService) Permissions {
 //	@Success		200	{array}		domain.Permission
 //	@Failure		500	{object}	apierrors.Error
 //	@Router			/user/get_permissions [POST]
-func (u Permissions) GetPermissions(ctx context.Context) []domain.Permission {
-	return u.permissionsService.All(ctx)
+func (u Permissions) GetPermissions(ctx context.Context, request domain.RoleAllRequest) []domain.Permission {
+	return u.permissionsService.All(ctx, request)
 }

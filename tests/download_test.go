@@ -76,7 +76,7 @@ func (s *DownloadSuite) TestUsersHappyPath() {
 	roleId := InsertRole(s.db, entity.Role{Name: "admin", Permissions: s.permissions})
 	InsertUserRole(s.db, entity.UserRole{RoleId: int(roleId), UserId: int(id1)})
 
-	resp, err := s.httpCli.Post("user/download").
+	resp, err := s.httpCli.Post("admin/user/download").
 		JsonRequestBody(domain.UsersPageRequest{
 			Limit:  1000,
 			Offset: 0,
@@ -146,7 +146,7 @@ func (s *DownloadSuite) TestSessionsHappyPath() {
 		UpdatedAt: timeNow,
 	})
 
-	resp, err := s.httpCli.Post("/session/download").
+	resp, err := s.httpCli.Post("admin/session/download").
 		JsonRequestBody(domain.SessionPageRequest{
 			Limit:  1000,
 			Offset: 0,
@@ -197,7 +197,7 @@ func (s *DownloadSuite) TestAuditHappyPath() {
 	})
 	s.Require().NoError(err)
 
-	resp, err := s.httpCli.Post("log/download").
+	resp, err := s.httpCli.Post("admin/log/download").
 		JsonRequestBody(domain.AuditPageRequest{
 			Limit:  1000,
 			Offset: 0,
@@ -244,7 +244,7 @@ func (s *DownloadSuite) TestRolesHappyPath() {
 	})
 
 	applicationGroup := "123"
-	resp, err := s.httpCli.Post("role/download").
+	resp, err := s.httpCli.Post("admin/role/download").
 		JsonRequestBody(domain.RoleAllRequest{
 			ApplicationGroup: &applicationGroup,
 		}).

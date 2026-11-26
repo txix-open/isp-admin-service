@@ -33,6 +33,10 @@ type UserQuery struct {
 
 type UsersPageRequest struct {
 	LimitOffsetParams
+	UsersRequest
+}
+
+type UsersRequest struct {
 	RoleAllRequest
 
 	Order *OrderParams // Параметры сортировки

@@ -19,3 +19,18 @@ type Token struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
+
+type SessionPageRequest struct {
+	Limit  uint64
+	Offset uint64
+	Order  *OrderParams
+	Query  *SessionQuery
+}
+
+type SessionQuery struct {
+	Id        *int
+	UserId    []int
+	Status    []string
+	CreatedAt *DateFromToParams
+	ExpiredAt *DateFromToParams
+}

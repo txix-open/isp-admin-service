@@ -25,7 +25,10 @@ type Session struct {
 
 type SessionPageRequest struct {
 	LimitOffsetParams
+	SessionRequest
+}
 
+type SessionRequest struct {
 	Order *OrderParams  // Параметры сортировки
 	Query *SessionQuery // Параметры выборки
 }

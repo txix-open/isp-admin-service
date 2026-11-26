@@ -29,7 +29,7 @@ type UserTransactionRunner interface {
 // nolint:interfacebloat
 type UserRepo interface {
 	GetUserById(ctx context.Context, identity int64) (*entity.User, error)
-	GetUsers(ctx context.Context, req domain.UsersPageRequest) ([]entity.User, error)
+	GetUsers(ctx context.Context, req entity.UsersPageRequest) ([]entity.User, error)
 	GetAllUsers(ctx context.Context) ([]entity.User, error)
 	GetUserByEmailAndOauthId(ctx context.Context, email string, oauthUserId string) (*entity.User, error)
 	GetUsersByEmail(ctx context.Context, email string) ([]entity.User, error)
@@ -138,7 +138,11 @@ func (u User) GetProfileById(ctx context.Context, userId int64) (*domain.AdminUs
 }
 
 func (u User) GetUsers(ctx context.Context, req domain.UsersPageRequest) (*domain.UsersResponse, error) {
-	users, err := u.userRepo.GetUsers(ctx, req)
+	if req.Order == nil {
+		req.Order = defaultOrder()
+	}
+
+	users, err := u.userRepo.GetUsers(ctx, toUsersPageRequest(req))
 	if err != nil {
 		return nil, errors.WithMessage(err, "get users from repo")
 	}
@@ -603,4 +607,28 @@ func createFullName(firstName string, lastName string) string {
 	}
 
 	return strings.Join([]string{lastName, firstName}, " ")
+}
+
+func toUsersPageRequest(req domain.UsersPageRequest) entity.UsersPageRequest {
+	return entity.UsersPageRequest{
+		Limit:  req.Limit,
+		Offset: req.Offset,
+		Order:  toOrderParams(req.Order),
+		Query:  toUserQuery(req.Query),
+	}
+}
+
+func toUserQuery(q *domain.UserQuery) *entity.UserQuery {
+	if q == nil {
+		return nil
+	}
+
+	return &entity.UserQuery{
+		Id:                   q.Id,
+		UserId:               q.UserId,
+		Description:          q.Description,
+		Email:                q.Email,
+		Roles:                q.Roles,
+		LastSessionCreatedAt: toDateFromToParams(q.LastSessionCreatedAt),
+	}
 }

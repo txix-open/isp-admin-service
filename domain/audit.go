@@ -19,6 +19,10 @@ type AuditResponse struct {
 type AuditPageRequest struct {
 	LimitOffsetParams
 
+	AuditRequest
+}
+
+type AuditRequest struct {
 	Order *OrderParams // Параметры сортировки
 	Query *AuditQuery  // Параметры выборки
 }

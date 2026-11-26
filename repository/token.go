@@ -108,7 +108,7 @@ func (r Token) All(ctx context.Context) ([]entity.Token, error) {
 	return tokens, nil
 }
 
-func (r Token) AllByRequest(ctx context.Context, req domain.SessionPageRequest) ([]entity.Token, error) {
+func (r Token) AllByRequest(ctx context.Context, req entity.SessionPageRequest) ([]entity.Token, error) {
 	ctx = sql_metrics.OperationLabelToContext(ctx, "Token.AllByRequest")
 
 	q := query.New().
@@ -167,7 +167,7 @@ func (r Token) SetExpiredStatusByIds(ctx context.Context, ids []int) error {
 	return nil
 }
 
-func (r Token) Count(ctx context.Context, reqQuery *domain.SessionQuery) (int64, error) {
+func (r Token) Count(ctx context.Context, reqQuery *entity.SessionQuery) (int64, error) {
 	ctx = sql_metrics.OperationLabelToContext(ctx, "Token.Count")
 
 	q := query.New().
@@ -228,7 +228,7 @@ func (r Token) LastAccessByUserIds(ctx context.Context, userIds []int) (map[int6
 	return result, nil
 }
 
-func reqTokenQuery(q squirrel.SelectBuilder, reqQuery *domain.SessionQuery) squirrel.SelectBuilder {
+func reqTokenQuery(q squirrel.SelectBuilder, reqQuery *entity.SessionQuery) squirrel.SelectBuilder {
 	if reqQuery == nil {
 		return q
 	}

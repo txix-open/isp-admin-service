@@ -245,10 +245,10 @@ func (s *AuthTestSuite) Test_Logout_NotFound() {
 
 	time.Sleep(time.Second)
 	audit := repository.NewAudit(s.db)
-	auditList, err := audit.AllByRequest(s.T().Context(), domain.AuditPageRequest{
+	auditList, err := audit.AllByRequest(s.T().Context(), entity.AuditPageRequest{
 		Limit:  10,
 		Offset: 0,
-		Order: &domain.OrderParams{
+		Order: &entity.OrderParams{
 			Field: "created_at",
 			Type:  "desc",
 		},
