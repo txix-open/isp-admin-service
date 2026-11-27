@@ -91,7 +91,7 @@ func NewUser(
 	}
 }
 
-func (u User) GetProfileById(ctx context.Context, userId int64) (*domain.AdminUserShort, error) {
+func (u User) GetProfileById(ctx context.Context, applicationGroup *string, userId int64) (*domain.AdminUserShort, error) {
 	user, err := u.userRepo.GetUserById(ctx, userId)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "get user by id: %d", userId)
@@ -117,9 +117,19 @@ func (u User) GetProfileById(ctx context.Context, userId int64) (*domain.AdminUs
 			return nil, errors.WithMessage(err, "get roles")
 		}
 		if len(roleList) > 0 {
-			roleName = roleList[0].Name
 			for _, r := range roleList {
-				roleNames = append(roleNames, r.Name)
+				if applicationGroup == nil {
+					roleNames = append(roleNames, r.Name)
+					continue
+				}
+
+				if r.ApplicationGroup == *applicationGroup {
+					roleNames = append(roleNames, r.Name)
+				}
+			}
+
+			if len(roleNames) > 0 {
+				roleName = roleNames[0]
 			}
 		}
 	}
@@ -133,7 +143,7 @@ func (u User) GetProfileById(ctx context.Context, userId int64) (*domain.AdminUs
 		Roles:         roleIds,
 		RoleNames:     roleNames,
 		IdleTimeoutMs: u.idleTimeoutMs,
-		Permissions:   mergePermissions(roleList),
+		Permissions:   mergePermissions(roleList, applicationGroup),
 	}, nil
 }
 
@@ -450,11 +460,15 @@ func RolesIds(roles []entity.UserRole) []int {
 	return roleList
 }
 
-func mergePermissions(roles []entity.Role) []string {
+func mergePermissions(roles []entity.Role, applicationGroup *string) []string {
 	permissionsMap := make(map[string]bool)
 	permList := make([]string, 0)
 
 	for _, role := range roles {
+		if applicationGroup != nil && role.ApplicationGroup != *applicationGroup {
+			continue
+		}
+
 		for _, perm := range role.Permissions {
 			if _, ok := permissionsMap[perm]; !ok {
 				permissionsMap[perm] = true
