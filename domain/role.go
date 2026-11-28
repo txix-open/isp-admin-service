@@ -39,5 +39,5 @@ type DeleteRoleRequest struct {
 }
 
 type RoleAllRequest struct {
-	ApplicationGroup *string `validate:"omitnil,min=1"` // Фильтр по группе приложений
+	ApplicationGroupRequest
 }

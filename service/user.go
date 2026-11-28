@@ -91,7 +91,7 @@ func NewUser(
 	}
 }
 
-func (u User) GetProfileById(ctx context.Context, applicationGroup *string, userId int64) (*domain.AdminUserShort, error) {
+func (u User) GetProfileById(ctx context.Context, applicationGroup string, userId int64) (*domain.AdminUserShort, error) {
 	user, err := u.userRepo.GetUserById(ctx, userId)
 	if err != nil {
 		return nil, errors.WithMessagef(err, "get user by id: %d", userId)
@@ -100,56 +100,65 @@ func (u User) GetProfileById(ctx context.Context, applicationGroup *string, user
 		return nil, errors.WithMessagef(domain.ErrUnauthenticated, "user '%d' is blocked", user.Id)
 	}
 
+	adminUser := &domain.AdminUserShort{
+		FirstName:     user.FirstName,
+		LastName:      user.LastName,
+		FullName:      user.FullName,
+		Email:         user.Email,
+		IdleTimeoutMs: u.idleTimeoutMs,
+	}
+
 	roles, err := u.userRoleRepo.GetRolesByUserIds(ctx, []int{int(userId)})
 	if err != nil {
 		return nil, errors.WithMessagef(err, "get role by user id %d", userId)
 	}
+
 	roleIds := RolesIds(roles)
+	if len(roleIds) == 0 {
+		return adminUser, nil
+	}
 
 	var (
 		roleList  []entity.Role
 		roleName  string
 		roleNames []string
 	)
-	if len(roleIds) != 0 {
-		roleList, err = u.roleRepoUser.GetRoleByIds(ctx, roleIds)
-		if err != nil {
-			return nil, errors.WithMessage(err, "get roles")
-		}
-		if len(roleList) > 0 {
-			for _, r := range roleList {
-				if applicationGroup == nil {
-					roleNames = append(roleNames, r.Name)
-					continue
-				}
 
-				if r.ApplicationGroup == *applicationGroup {
-					roleNames = append(roleNames, r.Name)
-				}
-			}
+	roleList, err = u.roleRepoUser.GetRoleByIds(ctx, roleIds)
+	if err != nil {
+		return nil, errors.WithMessage(err, "get roles")
+	}
+	if len(roleList) == 0 {
+		return adminUser, nil
+	}
 
-			if len(roleNames) > 0 {
-				roleName = roleNames[0]
-			}
+	roleIds = make([]int, 0)
+	for _, r := range roleList {
+		if applicationGroup == "" || r.ApplicationGroup == applicationGroup {
+			roleIds = append(roleIds, r.Id)
+			roleNames = append(roleNames, r.Name)
 		}
 	}
 
-	return &domain.AdminUserShort{
-		FirstName:     user.FirstName,
-		LastName:      user.LastName,
-		FullName:      user.FullName,
-		Email:         user.Email,
-		Role:          roleName,
-		Roles:         roleIds,
-		RoleNames:     roleNames,
-		IdleTimeoutMs: u.idleTimeoutMs,
-		Permissions:   mergePermissions(roleList, applicationGroup),
-	}, nil
+	if len(roleNames) > 0 {
+		roleName = roleNames[0]
+	}
+
+	adminUser.Roles = roleIds
+	adminUser.RoleNames = roleNames
+	adminUser.Role = roleName
+	adminUser.Permissions = mergePermissions(roleList, applicationGroup)
+
+	return adminUser, nil
 }
 
 func (u User) GetUsers(ctx context.Context, req domain.UsersPageRequest) (*domain.UsersResponse, error) {
 	if req.Order == nil {
 		req.Order = defaultOrder()
+	}
+
+	if req.Order.Field == "userId" {
+		req.Order.Field = "full_name"
 	}
 
 	users, err := u.userRepo.GetUsers(ctx, toUsersPageRequest(req))
@@ -460,12 +469,12 @@ func RolesIds(roles []entity.UserRole) []int {
 	return roleList
 }
 
-func mergePermissions(roles []entity.Role, applicationGroup *string) []string {
+func mergePermissions(roles []entity.Role, applicationGroup string) []string {
 	permissionsMap := make(map[string]bool)
 	permList := make([]string, 0)
 
 	for _, role := range roles {
-		if applicationGroup != nil && role.ApplicationGroup != *applicationGroup {
+		if applicationGroup != "" && role.ApplicationGroup != applicationGroup {
 			continue
 		}
 

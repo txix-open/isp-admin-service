@@ -292,7 +292,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.AuditPageRequest"
+                            "$ref": "#/definitions/domain.AuditRequest"
                         }
                     }
                 ],
@@ -818,7 +818,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.SessionPageRequest"
+                            "$ref": "#/definitions/domain.SessionRequest"
                         }
                     }
                 ],
@@ -1165,7 +1165,7 @@
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/domain.UsersPageRequest"
+                            "$ref": "#/definitions/domain.UsersRequest"
                         }
                     }
                 ],
@@ -1328,6 +1328,17 @@
                     "user"
                 ],
                 "summary": "Получить все разрешения",
+                "parameters": [
+                    {
+                        "description": "Тело запроса",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.ApplicationGroupRequest"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -1367,6 +1378,15 @@
                         "name": "X-AUTH-ADMIN",
                         "in": "header",
                         "required": true
+                    },
+                    {
+                        "description": "Тело запроса",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/domain.GetProfileRequest"
+                        }
                     }
                 ],
                 "responses": {
@@ -1585,6 +1605,15 @@
                 }
             }
         },
+        "domain.ApplicationGroupRequest": {
+            "type": "object",
+            "properties": {
+                "applicationGroup": {
+                    "type": "string",
+                    "minLength": 1
+                }
+            }
+        },
         "domain.Audit": {
             "type": "object",
             "properties": {
@@ -1679,6 +1708,27 @@
                     "items": {
                         "type": "integer"
                     }
+                }
+            }
+        },
+        "domain.AuditRequest": {
+            "type": "object",
+            "properties": {
+                "order": {
+                    "description": "Параметры сортировки",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/domain.OrderParams"
+                        }
+                    ]
+                },
+                "query": {
+                    "description": "Параметры выборки",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/domain.AuditQuery"
+                        }
+                    ]
                 }
             }
         },
@@ -1822,6 +1872,15 @@
                 "id": {
                     "description": "Идентификатор роли",
                     "type": "integer"
+                }
+            }
+        },
+        "domain.GetProfileRequest": {
+            "type": "object",
+            "properties": {
+                "applicationGroup": {
+                    "type": "string",
+                    "minLength": 1
                 }
             }
         },
@@ -2006,7 +2065,6 @@
             "type": "object",
             "properties": {
                 "applicationGroup": {
-                    "description": "Фильтр по группе приложений",
                     "type": "string",
                     "minLength": 1
                 }
@@ -2155,6 +2213,27 @@
                     "items": {
                         "type": "integer"
                     }
+                }
+            }
+        },
+        "domain.SessionRequest": {
+            "type": "object",
+            "properties": {
+                "order": {
+                    "description": "Параметры сортировки",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/domain.OrderParams"
+                        }
+                    ]
+                },
+                "query": {
+                    "description": "Параметры выборки",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/domain.SessionQuery"
+                        }
+                    ]
                 }
             }
         },
@@ -2384,7 +2463,6 @@
             ],
             "properties": {
                 "applicationGroup": {
-                    "description": "Фильтр по группе приложений",
                     "type": "string",
                     "minLength": 1
                 },
@@ -2396,6 +2474,31 @@
                     "description": "Отступ для выборки",
                     "type": "integer",
                     "format": "int64"
+                },
+                "order": {
+                    "description": "Параметры сортировки",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/domain.OrderParams"
+                        }
+                    ]
+                },
+                "query": {
+                    "description": "Параметры выборки",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/domain.UserQuery"
+                        }
+                    ]
+                }
+            }
+        },
+        "domain.UsersRequest": {
+            "type": "object",
+            "properties": {
+                "applicationGroup": {
+                    "type": "string",
+                    "minLength": 1
                 },
                 "order": {
                     "description": "Параметры сортировки",

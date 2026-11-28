@@ -12,7 +12,7 @@ import (
 )
 
 type userService interface {
-	GetProfileById(ctx context.Context, applicationGroup *string, userId int64) (*domain.AdminUserShort, error)
+	GetProfileById(ctx context.Context, applicationGroup string, userId int64) (*domain.AdminUserShort, error)
 	GetUsers(ctx context.Context, req domain.UsersPageRequest) (*domain.UsersResponse, error)
 	GetAllUsers(ctx context.Context) (*domain.UsersResponse, error)
 	CreateUser(ctx context.Context, req domain.CreateUserRequest, adminId int64) (*domain.User, error)
@@ -41,18 +41,24 @@ func NewUser(userService userService) User {
 //	@Accept			json
 //	@Produce		json
 //	@Param			X-AUTH-ADMIN	header		string	true	"Токен администратора"
+//	@Param			body			body		domain.GetProfileRequest	true	"Тело запроса"
 //	@Success		200				{object}	domain.AdminUserShort
 //	@Failure		401				{object}	apierrors.Error	"Невалидный токен"
 //	@Failure		404				{object}	apierrors.Error	"Пользователя не существует"
 //	@Failure		500				{object}	apierrors.Error
 //	@Router			/user/get_profile [POST]
-func (u User) GetProfile(ctx context.Context, r *http.Request, request domain.RoleAllRequest) (*domain.AdminUserShort, error) {
+func (u User) GetProfile(ctx context.Context, r *http.Request, request domain.GetProfileRequest) (*domain.AdminUserShort, error) {
 	adminId, err := getAdminId(r)
 	if err != nil {
 		return nil, err
 	}
 
-	profile, err := u.userService.GetProfileById(ctx, request.ApplicationGroup, adminId)
+	applicationGroup := ""
+	if request.ApplicationGroup != nil {
+		applicationGroup = *request.ApplicationGroup
+	}
+
+	profile, err := u.userService.GetProfileById(ctx, applicationGroup, adminId)
 	switch {
 	case errors.Is(err, domain.ErrUnauthenticated):
 		return nil, apierrors.New(http.StatusUnauthorized, domain.ErrUnauthenticatedCode, err.Error(), err)

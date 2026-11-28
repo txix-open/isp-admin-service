@@ -32,15 +32,15 @@ func NewDownload(service DownloadService) Download {
 //	@Summary	Скачать список пользователей в csv
 //	@Accept		json
 //	@Produce	text/csv
-//	@Param		body	body	domain.UsersDownloadRequest	true	"Тело запроса"
+//	@Param		body	body	domain.UsersRequest	true	"Тело запроса"
 //	@Success	200
 //	@Failure	500	{object}	apierrors.Error	"Внутренняя ошибка сервиса ```{errorCode: -1}```"
 //	@Router		/user/download [POST]
 func (c Download) Users(ctx context.Context, req domain.UsersRequest, w http.ResponseWriter) error {
 	getReq := domain.UsersPageRequest{
-		RoleAllRequest: req.RoleAllRequest,
-		Order:          req.Order,
-		Query:          req.Query,
+		ApplicationGroupRequest: req.ApplicationGroupRequest,
+		Order:                   req.Order,
+		Query:                   req.Query,
 	}
 
 	err := c.service.DownloadUsers(ctx, getReq, w)
@@ -57,7 +57,7 @@ func (c Download) Users(ctx context.Context, req domain.UsersRequest, w http.Res
 //	@Summary	Скачать список сессий в csv
 //	@Accept		json
 //	@Produce	text/csv
-//	@Param		body	body	domain.SessionPageRequest	true	"Тело запроса"
+//	@Param		body	body	domain.SessionRequest	true	"Тело запроса"
 //	@Success	200
 //	@Failure	500	{object}	apierrors.Error	"Внутренняя ошибка сервиса ```{errorCode: -1}```"
 //	@Router		/session/download [POST]
@@ -81,7 +81,7 @@ func (c Download) Sessions(ctx context.Context, req domain.SessionRequest, w htt
 //	@Summary	Скачать журнал аудита в csv
 //	@Accept		json
 //	@Produce	text/csv
-//	@Param		body	body	domain.AuditPageRequest	true	"Тело запроса"
+//	@Param		body	body	domain.AuditRequest	true	"Тело запроса"
 //	@Success	200
 //	@Failure	500	{object}	apierrors.Error	"Внутренняя ошибка сервиса ```{errorCode: -1}```"
 //	@Router		/log/download [POST]

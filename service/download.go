@@ -222,7 +222,7 @@ func (s Download) DownloadRoles(ctx context.Context, req domain.RoleAllRequest, 
 		return errors.WithMessage(err, "get roles")
 	}
 
-	perms := s.permissionService.All(ctx, req)
+	perms := s.permissionService.All(ctx, req.ApplicationGroupRequest)
 
 	if len(perms) == 0 {
 		return nil

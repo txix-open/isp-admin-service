@@ -43,6 +43,10 @@ type UsersRequest struct {
 	Query *UserQuery   // Параметры выборки
 }
 
+type GetProfileRequest struct {
+	ApplicationGroupRequest
+}
+
 type AdminUserShort struct {
 	FirstName     string   // Имя
 	LastName      string   // Фамилия

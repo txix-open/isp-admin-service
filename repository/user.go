@@ -168,9 +168,7 @@ func (u User) GetUsers(ctx context.Context, req entity.UsersPageRequest) ([]enti
 		Offset(req.Offset).
 		Limit(req.Limit)
 
-	if req.Order.Field == "userId" {
-		q = q.OrderBy("full_name " + req.Order.Type)
-	} else {
+	if req.Order != nil {
 		q = q.OrderBy(strcase.ToSnake(req.Order.Field) + " " + req.Order.Type)
 	}
 

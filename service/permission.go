@@ -16,7 +16,7 @@ func NewPermission(permissions []conf.Permission) Permission {
 	}
 }
 
-func (s Permission) All(ctx context.Context, request domain.RoleAllRequest) []domain.Permission {
+func (s Permission) All(_ context.Context, request domain.ApplicationGroupRequest) []domain.Permission {
 	if request.ApplicationGroup == nil {
 		return toDomain(s.confPermissions)
 	}
@@ -28,9 +28,8 @@ func (s Permission) All(ctx context.Context, request domain.RoleAllRequest) []do
 			continue
 		}
 		permissions = append(permissions, domain.Permission{
-			Key:              permission.Key,
-			Name:             permission.Name,
-			ApplicationGroup: permission.ApplicationGroup,
+			Key:  permission.Key,
+			Name: permission.Name,
 		})
 	}
 
@@ -41,9 +40,8 @@ func toDomain(permissions []conf.Permission) []domain.Permission {
 	permList := make([]domain.Permission, 0, len(permissions))
 	for _, perm := range permissions {
 		permList = append(permList, domain.Permission{
-			Key:              perm.Key,
-			Name:             perm.Name,
-			ApplicationGroup: perm.ApplicationGroup,
+			Key:  perm.Key,
+			Name: perm.Name,
 		})
 	}
 

@@ -89,6 +89,7 @@ func (s *UserTestSuite) TestGetProfileHappyPath() {
 
 	response := domain.AdminUserShort{}
 	err := s.apiCli.Post("admin/user/get_profile").
+		JsonRequestBody(domain.GetProfileRequest{ApplicationGroup: nil}).
 		JsonResponseBody(&response).
 		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
 		DoWithoutResponse(s.T().Context())
@@ -106,6 +107,84 @@ func (s *UserTestSuite) TestGetProfileHappyPath() {
 	s.Require().Equal(expected, response)
 }
 
+func (s *UserTestSuite) TestGetProfileHappyPathWithApplicationGroup() {
+	id := InsertUser(s.db, entity.User{
+		FirstName: "name",
+		LastName:  "surname",
+		FullName:  "surname name",
+		Email:     "a@a.ru",
+		Password:  "password",
+	})
+
+	roleId := InsertRole(s.db, entity.Role{
+		Name:             "admin",
+		ApplicationGroup: "any-ui",
+	})
+
+	InsertUserRole(s.db, entity.UserRole{
+		UserId: int(id),
+		RoleId: int(roleId),
+	})
+
+	response := domain.AdminUserShort{}
+	err := s.apiCli.Post("admin/user/get_profile").
+		JsonRequestBody(domain.GetProfileRequest{ApplicationGroup: new("any-ui")}).
+		JsonResponseBody(&response).
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+		DoWithoutResponse(s.T().Context())
+	s.Require().NoError(err)
+	expected := domain.AdminUserShort{
+		FirstName:   "name",
+		LastName:    "surname",
+		FullName:    "surname name",
+		Email:       "a@a.ru",
+		Role:        "admin",
+		Roles:       []int{1},
+		RoleNames:   []string{"admin"},
+		Permissions: []string{},
+	}
+	s.Require().Equal(expected, response)
+}
+
+func (s *UserTestSuite) TestGetProfileHappyPathWithDifferentApplicationGroup() {
+	id := InsertUser(s.db, entity.User{
+		FirstName: "name",
+		LastName:  "surname",
+		FullName:  "surname name",
+		Email:     "a@a.ru",
+		Password:  "password",
+	})
+
+	roleId := InsertRole(s.db, entity.Role{
+		Name:             "admin",
+		ApplicationGroup: "any-ui",
+	})
+
+	InsertUserRole(s.db, entity.UserRole{
+		UserId: int(id),
+		RoleId: int(roleId),
+	})
+
+	response := domain.AdminUserShort{}
+	err := s.apiCli.Post("admin/user/get_profile").
+		JsonRequestBody(domain.GetProfileRequest{ApplicationGroup: new("another-ui")}).
+		JsonResponseBody(&response).
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+		DoWithoutResponse(s.T().Context())
+	s.Require().NoError(err)
+	expected := domain.AdminUserShort{
+		FirstName:   "name",
+		LastName:    "surname",
+		FullName:    "surname name",
+		Email:       "a@a.ru",
+		Role:        "",
+		Roles:       []int{},
+		RoleNames:   nil,
+		Permissions: []string{},
+	}
+	s.Require().Equal(expected, response)
+}
+
 func (s *UserTestSuite) TestGetProfileNotFound() {
 	id := InsertUser(s.db, entity.User{
 		FirstName: "name",
@@ -117,6 +196,7 @@ func (s *UserTestSuite) TestGetProfileNotFound() {
 
 	err := s.apiCli.Post("admin/user/get_profile").
 		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id+1))).
+		JsonRequestBody(domain.GetProfileRequest{ApplicationGroup: nil}).
 		StatusCodeToError().
 		DoWithoutResponse(s.T().Context())
 	s.Require().Error(err)
@@ -135,7 +215,8 @@ func (s *UserTestSuite) TestGetProfileOauth() {
 	})
 
 	roleId := InsertRole(s.db, entity.Role{
-		Name: "admin",
+		Name:             "admin",
+		ApplicationGroup: "any-ui",
 	})
 
 	InsertUserRole(s.db, entity.UserRole{
@@ -146,6 +227,7 @@ func (s *UserTestSuite) TestGetProfileOauth() {
 	response := domain.AdminUserShort{}
 	err := s.apiCli.
 		Post("admin/user/get_profile").
+		JsonRequestBody(domain.GetProfileRequest{ApplicationGroup: new("any-ui")}).
 		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
 		JsonResponseBody(&response).
 		DoWithoutResponse(s.T().Context())
@@ -322,7 +404,7 @@ func (s *UserTestSuite) TestGetUsersSortByName() {
 	userIdViser1 := InsertUser(s.db, entity.User{Email: "a1@a.ru",
 		FirstName: "admin_viser", LastName: "admin_viser", FullName: "admin_viser admin_viser"})
 	userIdViser2 := InsertUser(s.db, entity.User{Email: "a1@b.ru",
-		FirstName: "admin_viser", LastName: "admin_viser2", FullName: "admin_viser2 admin_viser"})
+		FirstName: "admin_visus", LastName: "admin_visus", FullName: "admin_visus admin_visus"})
 	userIdScripts := InsertUser(s.db, entity.User{Email: "a1@c.ru",
 		FirstName: "admin_scripts", LastName: "admin_scripts", FullName: "admin_scripts admin_scripts"})
 	userIdAL := InsertUser(s.db, entity.User{Email: "a1@d.ru", FirstName: "А", LastName: "Л", FullName: "Л А"})
