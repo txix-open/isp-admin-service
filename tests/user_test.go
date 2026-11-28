@@ -146,6 +146,45 @@ func (s *UserTestSuite) TestGetProfileHappyPathWithApplicationGroup() {
 	s.Require().Equal(expected, response)
 }
 
+func (s *UserTestSuite) TestGetProfileGroupedRoleWithoutGroup() {
+	id := InsertUser(s.db, entity.User{
+		FirstName: "name",
+		LastName:  "surname",
+		FullName:  "surname name",
+		Email:     "a@a.ru",
+		Password:  "password",
+	})
+
+	roleId := InsertRole(s.db, entity.Role{
+		Name:             "admin",
+		ApplicationGroup: "any-ui",
+	})
+
+	InsertUserRole(s.db, entity.UserRole{
+		UserId: int(id),
+		RoleId: int(roleId),
+	})
+
+	response := domain.AdminUserShort{}
+	err := s.apiCli.Post("admin/user/get_profile").
+		JsonRequestBody(domain.GetProfileRequest{ApplicationGroup: nil}).
+		JsonResponseBody(&response).
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+		DoWithoutResponse(s.T().Context())
+	s.Require().NoError(err)
+	expected := domain.AdminUserShort{
+		FirstName:   "name",
+		LastName:    "surname",
+		FullName:    "surname name",
+		Email:       "a@a.ru",
+		Role:        "admin",
+		Roles:       []int{1},
+		RoleNames:   []string{"admin"},
+		Permissions: []string{},
+	}
+	s.Require().Equal(expected, response)
+}
+
 func (s *UserTestSuite) TestGetProfileHappyPathWithDifferentApplicationGroup() {
 	id := InsertUser(s.db, entity.User{
 		FirstName: "name",

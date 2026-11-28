@@ -77,9 +77,7 @@ func (s *DownloadSuite) TestUsersHappyPath() {
 	InsertUserRole(s.db, entity.UserRole{RoleId: int(roleId), UserId: int(id1)})
 
 	resp, err := s.httpCli.Post("admin/user/download").
-		JsonRequestBody(domain.UsersPageRequest{
-			Limit:  1000,
-			Offset: 0,
+		JsonRequestBody(domain.UsersRequest{
 			Order: &domain.OrderParams{
 				Field: "id",
 				Type:  "desc",
@@ -147,9 +145,7 @@ func (s *DownloadSuite) TestSessionsHappyPath() {
 	})
 
 	resp, err := s.httpCli.Post("admin/session/download").
-		JsonRequestBody(domain.SessionPageRequest{
-			Limit:  1000,
-			Offset: 0,
+		JsonRequestBody(domain.SessionRequest{
 			Order: &domain.OrderParams{
 				Field: "user_id",
 				Type:  "desc",
@@ -198,9 +194,7 @@ func (s *DownloadSuite) TestAuditHappyPath() {
 	s.Require().NoError(err)
 
 	resp, err := s.httpCli.Post("admin/log/download").
-		JsonRequestBody(domain.AuditPageRequest{
-			Limit:  1000,
-			Offset: 0,
+		JsonRequestBody(domain.AuditRequest{
 			Order: &domain.OrderParams{
 				Field: "user_id",
 				Type:  "desc",
@@ -268,6 +262,9 @@ func (s *DownloadSuite) TestRolesHappyPath() {
 	s.Require().True(ok)
 	nameIdx, ok := col["admin_1"]
 	s.Require().True(ok)
+
+	_, otherGroupExists := col["admin_2"]
+	s.Require().False(otherGroupExists)
 
 	s.Require().Len(records, 2)
 	row := records[1]
