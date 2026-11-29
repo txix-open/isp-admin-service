@@ -117,7 +117,7 @@ func (l Locator) Config(
 	uiSettingsController := controller.NewUiSettings(uiSettingsService)
 	downloadController := controller.NewDownload(downloadService)
 
-	wrapper := endpoint.DefaultWrapper(l.logger, httplog.Log(l.logger, true))
+	wrapper := endpoint.DefaultWrapper(l.logger, httplog.Log(l.logger, true), EmptyJsonBody())
 	handler := routes.Handler(
 		wrapper,
 		routes.Controllers{

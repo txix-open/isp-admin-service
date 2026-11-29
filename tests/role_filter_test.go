@@ -91,6 +91,24 @@ func (s *RoleTestSuite) TestAllRolesWithoutFilter() {
 	s.Require().Equal("groupB", groups["groupB"])
 }
 
+func (s *RoleTestSuite) TestAllRolesEmptyBody() {
+	preCount := 0
+	s.db.Must().SelectRow(&preCount, "select count(*) from roles")
+
+	InsertRole(s.db, entity.Role{Name: "groupA", ApplicationGroup: "groupA"})
+	InsertRole(s.db, entity.Role{Name: "plain"})
+
+	roles := []domain.Role{}
+	err := s.httpCli.Post("admin/role/all").
+		JsonResponseBody(&roles).
+		StatusCodeToError().
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(s.adminId))).
+		DoWithoutResponse(s.T().Context())
+	s.Require().NoError(err)
+
+	s.Require().Len(roles, preCount+2)
+}
+
 func (s *RoleTestSuite) TestAllRolesInvalidArgument() {
 	roles := []domain.Role{}
 	statusCode, err := s.request("admin/role/all", domain.RoleAllRequest{ApplicationGroup: new("")}, &roles)

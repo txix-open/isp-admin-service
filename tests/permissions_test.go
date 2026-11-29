@@ -109,6 +109,22 @@ func (s *PermissionsTestSuite) TestGetPermissionsUnknownApplicationGroup() {
 	s.Require().Contains(keys, "global_perm")
 }
 
+func (s *PermissionsTestSuite) TestGetPermissionsEmptyBody() {
+	permissions := []domain.Permission{}
+	err := s.httpCli.Post("admin/user/get_permissions").
+		JsonResponseBody(&permissions).
+		StatusCodeToError().
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(s.adminId))).
+		DoWithoutResponse(s.T().Context())
+	s.Require().NoError(err)
+
+	keys := permissionKeys(permissions)
+	s.Require().Len(permissions, 3)
+	s.Require().Contains(keys, "global_perm")
+	s.Require().Contains(keys, "groupA_perm")
+	s.Require().Contains(keys, "groupB_perm")
+}
+
 func (s *PermissionsTestSuite) TestGetPermissionsInvalidApplicationGroup() {
 	permissions := []domain.Permission{}
 	statusCode, err := s.request(domain.ApplicationGroupRequest{ApplicationGroup: new("")}, &permissions)
