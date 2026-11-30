@@ -2,22 +2,38 @@ package service
 
 import (
 	"context"
-
 	"isp-admin-service/conf"
 	"isp-admin-service/domain"
 )
 
 type Permission struct {
-	permissions []domain.Permission
+	confPermissions []conf.Permission
 }
 
-func NewPermission(permissions []conf.Permission) *Permission {
-	return &Permission{
-		permissions: toDomain(permissions),
+func NewPermission(permissions []conf.Permission) Permission {
+	return Permission{
+		confPermissions: permissions,
 	}
 }
-func (s *Permission) All(_ context.Context) []domain.Permission {
-	return s.permissions
+
+func (s Permission) All(_ context.Context, request domain.ApplicationGroupRequest) []domain.Permission {
+	if request.ApplicationGroup == nil {
+		return toDomain(s.confPermissions)
+	}
+
+	permissions := make([]domain.Permission, 0, len(s.confPermissions))
+	for _, permission := range s.confPermissions {
+		// Permission without application group is global and always included.
+		if permission.ApplicationGroup != "" && permission.ApplicationGroup != *request.ApplicationGroup {
+			continue
+		}
+		permissions = append(permissions, domain.Permission{
+			Key:  permission.Key,
+			Name: permission.Name,
+		})
+	}
+
+	return permissions
 }
 
 func toDomain(permissions []conf.Permission) []domain.Permission {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"isp-admin-service/domain"
 	"isp-admin-service/entity"
 
 	"github.com/Masterminds/squirrel"
@@ -55,7 +54,7 @@ func (r Audit) Insert(ctx context.Context, log entity.Audit) (int, error) {
 	return id, nil
 }
 
-func (r Audit) AllByRequest(ctx context.Context, req domain.AuditPageRequest) ([]entity.Audit, error) {
+func (r Audit) AllByRequest(ctx context.Context, req entity.AuditPageRequest) ([]entity.Audit, error) {
 	ctx = sql_metrics.OperationLabelToContext(ctx, "Audit.All")
 
 	q := query.New().
@@ -85,7 +84,7 @@ func (r Audit) AllByRequest(ctx context.Context, req domain.AuditPageRequest) ([
 	return logs, nil
 }
 
-func (r Audit) Count(ctx context.Context, reqQuery *domain.AuditQuery) (int64, error) {
+func (r Audit) Count(ctx context.Context, reqQuery *entity.AuditQuery) (int64, error) {
 	ctx = sql_metrics.OperationLabelToContext(ctx, "Audit.Count")
 
 	q := query.New().
@@ -124,7 +123,7 @@ func (r Audit) DeleteUpToCreatedAt(ctx context.Context, createdAt time.Time) err
 	return nil
 }
 
-func reqAuditQuery(q squirrel.SelectBuilder, reqQuery *domain.AuditQuery) squirrel.SelectBuilder {
+func reqAuditQuery(q squirrel.SelectBuilder, reqQuery *entity.AuditQuery) squirrel.SelectBuilder {
 	if reqQuery == nil {
 		return q
 	}

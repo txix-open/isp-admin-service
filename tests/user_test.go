@@ -2,11 +2,12 @@ package tests_test
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
 	"strconv"
 	"testing"
 	"time"
 
-	"github.com/txix-open/isp-kit/grpc/apierrors"
 	"golang.org/x/crypto/bcrypt"
 
 	"isp-admin-service/assembly"
@@ -19,13 +20,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/suite"
 	"github.com/txix-open/isp-kit/dbx"
-	"github.com/txix-open/isp-kit/grpc/client"
 	"github.com/txix-open/isp-kit/http/httpcli"
 	"github.com/txix-open/isp-kit/test"
 	"github.com/txix-open/isp-kit/test/dbt"
-	"github.com/txix-open/isp-kit/test/grpct"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
+	"github.com/txix-open/isp-kit/test/httpt"
 )
 
 type tokenService interface {
@@ -42,7 +40,7 @@ type UserTestSuite struct {
 
 	test         *test.Test
 	db           *dbt.TestDb
-	grpcCli      *client.Client
+	apiCli       *httpcli.Client
 	httpCli      *httpcli.Client
 	tokenService tokenService
 }
@@ -60,11 +58,11 @@ func (s *UserTestSuite) SetupTest() {
 		Config(s.T().Context(), remote, time.Minute)
 	s.Require().NoError(err)
 
-	server, apiCli := grpct.TestServer(testInstance, cfg.Handler)
-	s.grpcCli = apiCli
+	server, apiCli := httpt.TestServer(testInstance, cfg.Handler)
+	s.apiCli = apiCli
 
 	testInstance.T().Cleanup(func() {
-		server.Shutdown()
+		server.Close()
 	})
 
 	tokenRep := repository.NewToken(s.db)
@@ -90,10 +88,11 @@ func (s *UserTestSuite) TestGetProfileHappyPath() {
 	})
 
 	response := domain.AdminUserShort{}
-	err := s.grpcCli.Invoke("admin/user/get_profile").
+	err := s.apiCli.Post("admin/user/get_profile").
+		JsonRequestBody(domain.GetProfileRequest{ApplicationGroup: nil}).
 		JsonResponseBody(&response).
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
-		Do(s.T().Context())
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+		DoWithoutResponse(s.T().Context())
 	s.Require().NoError(err)
 	expected := domain.AdminUserShort{
 		FirstName:   "name",
@@ -108,6 +107,162 @@ func (s *UserTestSuite) TestGetProfileHappyPath() {
 	s.Require().Equal(expected, response)
 }
 
+func (s *UserTestSuite) TestGetProfileHappyPathWithApplicationGroup() {
+	id := InsertUser(s.db, entity.User{
+		FirstName: "name",
+		LastName:  "surname",
+		FullName:  "surname name",
+		Email:     "a@a.ru",
+		Password:  "password",
+	})
+
+	roleId := InsertRole(s.db, entity.Role{
+		Name:             "admin",
+		ApplicationGroup: "any-ui",
+	})
+
+	InsertUserRole(s.db, entity.UserRole{
+		UserId: int(id),
+		RoleId: int(roleId),
+	})
+
+	response := domain.AdminUserShort{}
+	err := s.apiCli.Post("admin/user/get_profile").
+		JsonRequestBody(domain.GetProfileRequest{ApplicationGroup: new("any-ui")}).
+		JsonResponseBody(&response).
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+		DoWithoutResponse(s.T().Context())
+	s.Require().NoError(err)
+	expected := domain.AdminUserShort{
+		FirstName:   "name",
+		LastName:    "surname",
+		FullName:    "surname name",
+		Email:       "a@a.ru",
+		Role:        "admin",
+		Roles:       []int{1},
+		RoleNames:   []string{"admin"},
+		Permissions: []string{},
+	}
+	s.Require().Equal(expected, response)
+}
+
+func (s *UserTestSuite) TestGetProfileGroupedRoleWithoutGroup() {
+	id := InsertUser(s.db, entity.User{
+		FirstName: "name",
+		LastName:  "surname",
+		FullName:  "surname name",
+		Email:     "a@a.ru",
+		Password:  "password",
+	})
+
+	roleId := InsertRole(s.db, entity.Role{
+		Name:             "admin",
+		ApplicationGroup: "any-ui",
+	})
+
+	InsertUserRole(s.db, entity.UserRole{
+		UserId: int(id),
+		RoleId: int(roleId),
+	})
+
+	response := domain.AdminUserShort{}
+	err := s.apiCli.Post("admin/user/get_profile").
+		JsonRequestBody(domain.GetProfileRequest{ApplicationGroup: nil}).
+		JsonResponseBody(&response).
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+		DoWithoutResponse(s.T().Context())
+	s.Require().NoError(err)
+	expected := domain.AdminUserShort{
+		FirstName:   "name",
+		LastName:    "surname",
+		FullName:    "surname name",
+		Email:       "a@a.ru",
+		Role:        "admin",
+		Roles:       []int{1},
+		RoleNames:   []string{"admin"},
+		Permissions: []string{},
+	}
+	s.Require().Equal(expected, response)
+}
+
+func (s *UserTestSuite) TestGetProfileGlobalRoleWithGroupFilter() {
+	id := InsertUser(s.db, entity.User{
+		FirstName: "name",
+		LastName:  "surname",
+		FullName:  "surname name",
+		Email:     "a@a.ru",
+		Password:  "password",
+	})
+
+	roleId := InsertRole(s.db, entity.Role{
+		Name:        "legacy",
+		Permissions: []string{"user_view", "profile_view"},
+	})
+
+	InsertUserRole(s.db, entity.UserRole{
+		UserId: int(id),
+		RoleId: int(roleId),
+	})
+
+	response := domain.AdminUserShort{}
+	err := s.apiCli.Post("admin/user/get_profile").
+		JsonRequestBody(domain.GetProfileRequest{ApplicationGroup: new("any-ui")}).
+		JsonResponseBody(&response).
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+		DoWithoutResponse(s.T().Context())
+	s.Require().NoError(err)
+	expected := domain.AdminUserShort{
+		FirstName:   "name",
+		LastName:    "surname",
+		FullName:    "surname name",
+		Email:       "a@a.ru",
+		Role:        "legacy",
+		Roles:       []int{int(roleId)},
+		RoleNames:   []string{"legacy"},
+		Permissions: []string{"user_view", "profile_view"},
+	}
+	s.Require().Equal(expected, response)
+}
+
+func (s *UserTestSuite) TestGetProfileHappyPathWithDifferentApplicationGroup() {
+	id := InsertUser(s.db, entity.User{
+		FirstName: "name",
+		LastName:  "surname",
+		FullName:  "surname name",
+		Email:     "a@a.ru",
+		Password:  "password",
+	})
+
+	roleId := InsertRole(s.db, entity.Role{
+		Name:             "admin",
+		ApplicationGroup: "any-ui",
+	})
+
+	InsertUserRole(s.db, entity.UserRole{
+		UserId: int(id),
+		RoleId: int(roleId),
+	})
+
+	response := domain.AdminUserShort{}
+	err := s.apiCli.Post("admin/user/get_profile").
+		JsonRequestBody(domain.GetProfileRequest{ApplicationGroup: new("another-ui")}).
+		JsonResponseBody(&response).
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+		DoWithoutResponse(s.T().Context())
+	s.Require().NoError(err)
+	expected := domain.AdminUserShort{
+		FirstName:   "name",
+		LastName:    "surname",
+		FullName:    "surname name",
+		Email:       "a@a.ru",
+		Role:        "",
+		Roles:       []int{},
+		RoleNames:   nil,
+		Permissions: []string{},
+	}
+	s.Require().Equal(expected, response)
+}
+
 func (s *UserTestSuite) TestGetProfileNotFound() {
 	id := InsertUser(s.db, entity.User{
 		FirstName: "name",
@@ -117,13 +272,15 @@ func (s *UserTestSuite) TestGetProfileNotFound() {
 		Password:  "password",
 	})
 
-	err := s.grpcCli.Invoke("admin/user/get_profile").
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(id+1))).
-		Do(s.T().Context())
+	err := s.apiCli.Post("admin/user/get_profile").
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id+1))).
+		JsonRequestBody(domain.GetProfileRequest{ApplicationGroup: nil}).
+		StatusCodeToError().
+		DoWithoutResponse(s.T().Context())
 	s.Require().Error(err)
-	st, ok := status.FromError(err)
-	s.Require().True(ok)
-	s.Require().Equal(codes.NotFound, st.Code())
+	var httpErr httpcli.ErrorResponse
+	s.Require().ErrorAs(err, &httpErr)
+	s.Require().Equal(http.StatusNotFound, httpErr.StatusCode)
 }
 
 func (s *UserTestSuite) TestGetProfileOauth() {
@@ -136,7 +293,8 @@ func (s *UserTestSuite) TestGetProfileOauth() {
 	})
 
 	roleId := InsertRole(s.db, entity.Role{
-		Name: "admin",
+		Name:             "admin",
+		ApplicationGroup: "any-ui",
 	})
 
 	InsertUserRole(s.db, entity.UserRole{
@@ -145,11 +303,12 @@ func (s *UserTestSuite) TestGetProfileOauth() {
 	})
 
 	response := domain.AdminUserShort{}
-	err := s.grpcCli.
-		Invoke("admin/user/get_profile").
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+	err := s.apiCli.
+		Post("admin/user/get_profile").
+		JsonRequestBody(domain.GetProfileRequest{ApplicationGroup: new("any-ui")}).
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
 		JsonResponseBody(&response).
-		Do(s.T().Context())
+		DoWithoutResponse(s.T().Context())
 	s.Require().NoError(err)
 	expected := domain.AdminUserShort{
 		FirstName:   "name",
@@ -184,12 +343,10 @@ func (s *UserTestSuite) TestGetUsers() {
 	email := "a1@"
 
 	response := domain.UsersResponse{}
-	err := s.grpcCli.Invoke("admin/user/get_users").
+	err := s.apiCli.Post("admin/user/get_users").
 		JsonRequestBody(domain.UsersPageRequest{
-			LimitOffestParams: domain.LimitOffestParams{
-				Limit:  5,
-				Offset: 1,
-			},
+			Limit:  5,
+			Offset: 1,
 			Order: &domain.OrderParams{
 				Field: "email",
 				Type:  "asc",
@@ -200,7 +357,7 @@ func (s *UserTestSuite) TestGetUsers() {
 			},
 		}).
 		JsonResponseBody(&response).
-		Do(s.T().Context())
+		DoWithoutResponse(s.T().Context())
 	s.Require().NoError(err)
 
 	roles := []int{int(roleId1), int(roleId2)}
@@ -212,12 +369,10 @@ func (s *UserTestSuite) TestGetUsers() {
 	s.Require().EqualValues(roles, response.Items[1].Roles)
 
 	email = "test@mail.ru"
-	err = s.grpcCli.Invoke("admin/user/get_users").
+	err = s.apiCli.Post("admin/user/get_users").
 		JsonRequestBody(domain.UsersPageRequest{
-			LimitOffestParams: domain.LimitOffestParams{
-				Limit:  10,
-				Offset: 0,
-			},
+			Limit:  10,
+			Offset: 0,
 			Order: &domain.OrderParams{
 				Field: "id",
 				Type:  "asc",
@@ -228,7 +383,7 @@ func (s *UserTestSuite) TestGetUsers() {
 			},
 		}).
 		JsonResponseBody(&response).
-		Do(s.T().Context())
+		DoWithoutResponse(s.T().Context())
 	s.Require().NoError(err)
 	s.Require().Empty(response.Items)
 }
@@ -251,7 +406,10 @@ func (s *UserTestSuite) TestAllGetUsers() {
 	InsertUserRole(s.db, entity.UserRole{RoleId: int(roleId2), UserId: int(userId2)})
 
 	response := domain.UsersResponse{}
-	err := s.grpcCli.Invoke("admin/user/get_all_users").JsonResponseBody(&response).Do(s.T().Context())
+	err := s.apiCli.Post("admin/user/get_all_users").
+		JsonResponseBody(&response).
+		StatusCodeToError().
+		DoWithoutResponse(s.T().Context())
 	s.Require().NoError(err)
 
 	s.Require().Len(response.Items, 7)
@@ -296,12 +454,10 @@ func (s *UserTestSuite) TestGetUsersFilterByLastActiveAt() {
 	})
 
 	response := domain.UsersResponse{}
-	err = s.grpcCli.Invoke("admin/user/get_users").
+	err = s.apiCli.Post("admin/user/get_users").
 		JsonRequestBody(domain.UsersPageRequest{
-			LimitOffestParams: domain.LimitOffestParams{
-				Limit:  5,
-				Offset: 0,
-			},
+			Limit:  5,
+			Offset: 0,
 			Order: &domain.OrderParams{
 				Field: "lastSessionCreatedAt",
 				Type:  "desc",
@@ -314,7 +470,7 @@ func (s *UserTestSuite) TestGetUsersFilterByLastActiveAt() {
 			},
 		}).
 		JsonResponseBody(&response).
-		Do(s.T().Context())
+		DoWithoutResponse(s.T().Context())
 	s.Require().NoError(err)
 
 	s.Require().Len(response.Items, 2)
@@ -326,18 +482,16 @@ func (s *UserTestSuite) TestGetUsersSortByName() {
 	userIdViser1 := InsertUser(s.db, entity.User{Email: "a1@a.ru",
 		FirstName: "admin_viser", LastName: "admin_viser", FullName: "admin_viser admin_viser"})
 	userIdViser2 := InsertUser(s.db, entity.User{Email: "a1@b.ru",
-		FirstName: "admin_viser", LastName: "admin_viser2", FullName: "admin_viser2 admin_viser"})
+		FirstName: "admin_visus", LastName: "admin_visus", FullName: "admin_visus admin_visus"})
 	userIdScripts := InsertUser(s.db, entity.User{Email: "a1@c.ru",
 		FirstName: "admin_scripts", LastName: "admin_scripts", FullName: "admin_scripts admin_scripts"})
 	userIdAL := InsertUser(s.db, entity.User{Email: "a1@d.ru", FirstName: "А", LastName: "Л", FullName: "Л А"})
 
 	response := domain.UsersResponse{}
-	err := s.grpcCli.Invoke("admin/user/get_users").
+	err := s.apiCli.Post("admin/user/get_users").
 		JsonRequestBody(domain.UsersPageRequest{
-			LimitOffestParams: domain.LimitOffestParams{
-				Limit:  10,
-				Offset: 0,
-			},
+			Limit:  10,
+			Offset: 0,
 			Order: &domain.OrderParams{
 				Field: "userId",
 				Type:  "asc",
@@ -347,7 +501,7 @@ func (s *UserTestSuite) TestGetUsersSortByName() {
 			},
 		}).
 		JsonResponseBody(&response).
-		Do(s.T().Context())
+		DoWithoutResponse(s.T().Context())
 	s.Require().NoError(err)
 
 	s.Require().Len(response.Items, 4)
@@ -364,9 +518,9 @@ func (s *UserTestSuite) TestCreateUserHappyPath() {
 	s.db.Must().SelectRow(&preCount, "select count(*) from users")
 
 	response := entity.User{}
-	err := s.grpcCli.
-		Invoke("admin/user/create_user").
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(admin))).
+	err := s.apiCli.
+		Post("admin/user/create_user").
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(admin))).
 		JsonRequestBody(domain.CreateUserRequest{
 			FirstName: "name",
 			LastName:  "surname",
@@ -374,7 +528,7 @@ func (s *UserTestSuite) TestCreateUserHappyPath() {
 			Password:  "password",
 		}).
 		JsonResponseBody(&response).
-		Do(s.T().Context())
+		DoWithoutResponse(s.T().Context())
 	s.Require().NoError(err)
 
 	postCount := 0
@@ -392,9 +546,9 @@ func (s *UserTestSuite) TestCreateUserWithSameEmailOauthHappyPath() {
 	s.db.Must().SelectRow(&preCount, "select count(*) from users")
 
 	response := entity.User{}
-	err := s.grpcCli.
-		Invoke("admin/user/create_user").
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(admin))).
+	err := s.apiCli.
+		Post("admin/user/create_user").
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(admin))).
 		JsonRequestBody(domain.CreateUserRequest{
 			FirstName: "name",
 			LastName:  "surname",
@@ -402,7 +556,7 @@ func (s *UserTestSuite) TestCreateUserWithSameEmailOauthHappyPath() {
 			Password:  "password",
 		}).
 		JsonResponseBody(&response).
-		Do(s.T().Context())
+		DoWithoutResponse(s.T().Context())
 	s.Require().NoError(err)
 
 	postCount := 0
@@ -415,20 +569,22 @@ func (s *UserTestSuite) TestCreateUserWithSameEmailOauthHappyPath() {
 func (s *UserTestSuite) TestCreateUserAlreadyExist() {
 	id := InsertUser(s.db, entity.User{Email: "exists@a.ru"})
 
-	err := s.grpcCli.
-		Invoke("admin/user/create_user").
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+	err := s.apiCli.
+		Post("admin/user/create_user").
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
 		JsonRequestBody(domain.CreateUserRequest{
 			FirstName: "name",
 			LastName:  "surname",
 			Email:     "exists@a.ru",
 			Password:  "password",
 		}).
-		Do(s.T().Context())
+		StatusCodeToError().
+		DoWithoutResponse(s.T().Context())
 	s.Require().Error(err)
-	st, ok := status.FromError(err)
-	s.Require().True(ok)
-	s.Require().Equal(codes.AlreadyExists, st.Code())
+
+	var httpErr httpcli.ErrorResponse
+	s.Require().ErrorAs(err, &httpErr)
+	s.Require().Equal(http.StatusConflict, httpErr.StatusCode)
 }
 
 func (s *AuthTestSuite) TestUpdateUserHappyPath() {
@@ -440,12 +596,11 @@ func (s *AuthTestSuite) TestUpdateUserHappyPath() {
 		Email:     "update@a.ru",
 	}
 	response := domain.User{}
-	err := s.grpcCli.
-		Invoke("admin/user/update_user").
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+	err := s.httpCli.Post("admin/user/update_user").
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
 		JsonRequestBody(req).
 		JsonResponseBody(&response).
-		Do(s.T().Context())
+		DoWithoutResponse(s.T().Context())
 	s.Require().NoError(err)
 	expected := domain.UpdateUserRequest{
 		Id:        response.Id,
@@ -467,12 +622,11 @@ func (s *AuthTestSuite) TestUpdateOauthUserHappyPath() {
 		Email:     "oauth@a.ru",
 	}
 	response := domain.User{}
-	err := s.grpcCli.
-		Invoke("admin/user/update_user").
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+	err := s.httpCli.Post("admin/user/update_user").
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
 		JsonRequestBody(req).
 		JsonResponseBody(&response).
-		Do(s.T().Context())
+		DoWithoutResponse(s.T().Context())
 	s.Require().NoError(err)
 	expected := domain.UpdateUserRequest{
 		Id:        response.Id,
@@ -495,15 +649,16 @@ func (s *AuthTestSuite) TestUpdateUserAlreadyExist() {
 		LastName:  "surname",
 		Email:     "a_exists@a.ru",
 	}
-	err := s.grpcCli.
-		Invoke("admin/user/update_user").
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(admin))).
+	err := s.httpCli.Post("admin/user/update_user").
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(admin))).
 		JsonRequestBody(req).
-		Do(s.T().Context())
+		StatusCodeToError().
+		DoWithoutResponse(s.T().Context())
 	s.Require().Error(err)
-	st, ok := status.FromError(err)
-	s.Require().True(ok)
-	s.Require().Equal(codes.AlreadyExists, st.Code())
+
+	var httpErr httpcli.ErrorResponse
+	s.Require().ErrorAs(err, &httpErr)
+	s.Require().Equal(http.StatusConflict, httpErr.StatusCode)
 }
 
 func (s *AuthTestSuite) TestUpdateUserWithOauthAlreadyExist() {
@@ -518,15 +673,16 @@ func (s *AuthTestSuite) TestUpdateUserWithOauthAlreadyExist() {
 		LastName:  "surname",
 		Email:     "a_exists@a.ru",
 	}
-	err := s.grpcCli.
-		Invoke("admin/user/update_user").
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(admin))).
+	err := s.httpCli.Post("admin/user/update_user").
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(admin))).
 		JsonRequestBody(req).
-		Do(s.T().Context())
+		StatusCodeToError().
+		DoWithoutResponse(s.T().Context())
 	s.Require().Error(err)
-	st, ok := status.FromError(err)
-	s.Require().True(ok)
-	s.Require().Equal(codes.AlreadyExists, st.Code())
+
+	var httpErr httpcli.ErrorResponse
+	s.Require().ErrorAs(err, &httpErr)
+	s.Require().Equal(http.StatusConflict, httpErr.StatusCode)
 }
 
 func (s *UserTestSuite) TestDeleteUsers() {
@@ -536,12 +692,12 @@ func (s *UserTestSuite) TestDeleteUsers() {
 	InsertUser(s.db, entity.User{Email: "a_del@c.ru"})
 
 	response := domain.DeleteResponse{}
-	err := s.grpcCli.
-		Invoke("admin/user/delete_user").
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(admin))).
+	err := s.apiCli.
+		Post("admin/user/delete_user").
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(admin))).
 		JsonRequestBody(domain.IdentitiesRequest{Ids: []int64{3, 4}}).
 		JsonResponseBody(&response).
-		Do(s.T().Context())
+		DoWithoutResponse(s.T().Context())
 	s.Require().NoError(err)
 
 	s.Require().Equal(2, response.Deleted)
@@ -567,10 +723,11 @@ func (s *UserTestSuite) TestBlockUser() {
 		UpdatedAt: time.Now(),
 	})
 
-	err := s.grpcCli.Invoke("admin/user/block_user").
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+	err := s.apiCli.Post("admin/user/block_user").
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(id))).
+		StatusCodeToError().
 		JsonRequestBody(domain.IdRequest{UserId: int(id)}).
-		Do(s.T().Context())
+		DoWithoutResponse(s.T().Context())
 	s.Require().NoError(err)
 
 	user, err := repository.NewUser(s.db).GetUserById(s.T().Context(), id)
@@ -598,20 +755,31 @@ func (s *UserTestSuite) TestChangePasswordUser() {
 
 	// check for err when invalid data
 	invalidReq := domain.ChangePasswordRequest{OldPassword: "invalid", NewPassword: "new_password"}
-	err := s.grpcCli.Invoke("admin/user/change_password").
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(adminId))).
+	err := s.apiCli.Post("admin/user/change_password").
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(adminId))).
 		JsonRequestBody(invalidReq).
-		Do(s.T().Context())
+		StatusCodeToError().
+		DoWithoutResponse(s.T().Context())
 	s.Require().Error(err)
-	err = apierrors.FromError(err)
-	s.Require().Contains(err.Error(), strconv.Itoa(domain.ErrCodeInvalidPassword))
+
+	var httpErr httpcli.ErrorResponse
+	s.Require().ErrorAs(err, &httpErr)
+	s.Require().Equal(http.StatusBadRequest, httpErr.StatusCode)
+
+	var body struct {
+		ErrorCode    int    `json:"errorCode"`
+		ErrorMessage string `json:"errorMessage"`
+	}
+	s.Require().NoError(json.Unmarshal(httpErr.Body, &body))
+	s.Require().Equal(domain.ErrCodeInvalidPassword, body.ErrorCode)
 
 	// change password
 	changePswReq := domain.ChangePasswordRequest{OldPassword: "password", NewPassword: "new_password"}
-	err = s.grpcCli.Invoke("admin/user/change_password").
-		AppendMetadata(domain.AdminAuthIdHeader, strconv.Itoa(int(adminId))).
+	err = s.apiCli.Post("admin/user/change_password").
+		Header(domain.AdminAuthIdHeader, strconv.Itoa(int(adminId))).
 		JsonRequestBody(changePswReq).
-		Do(s.T().Context())
+		StatusCodeToError().
+		DoWithoutResponse(s.T().Context())
 
 	s.Require().NoError(err)
 

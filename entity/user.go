@@ -5,6 +5,7 @@ import "time"
 type User struct {
 	OauthUserId          *string
 	Id                   int64
+	Roles                []int
 	FirstName            string
 	LastName             string
 	FullName             string
@@ -34,4 +35,20 @@ type UpdateUser struct {
 	FullName    string
 	Email       string
 	Description string
+}
+
+type UsersPageRequest struct {
+	Limit  uint64
+	Offset uint64
+	Order  *OrderParams
+	Query  *UserQuery
+}
+
+type UserQuery struct {
+	Id                   *int
+	UserId               []int
+	Description          *string
+	Email                *string
+	Roles                []int
+	LastSessionCreatedAt *DateFromToParams
 }

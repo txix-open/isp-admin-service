@@ -17,8 +17,8 @@ type TokenRep interface {
 	TokenSaver
 	Get(ctx context.Context, token string) (*entity.Token, error)
 	RevokeByUserId(ctx context.Context, userId int64, updatedAt time.Time) error
-	AllByRequest(ctx context.Context, req domain.SessionPageRequest) ([]entity.Token, error)
-	Count(ctx context.Context, reqQuery *domain.SessionQuery) (int64, error)
+	AllByRequest(ctx context.Context, req entity.SessionPageRequest) ([]entity.Token, error)
+	Count(ctx context.Context, reqQuery *entity.SessionQuery) (int64, error)
 	UpdateStatus(ctx context.Context, id int, status string) error
 }
 
@@ -75,13 +75,18 @@ func (s Token) RevokeAllByUserId(ctx context.Context, userId int64) error {
 }
 
 func (s Token) All(ctx context.Context, req domain.SessionPageRequest) (*domain.SessionResponse, error) {
+	if req.Order == nil {
+		req.Order = defaultOrder()
+	}
+
 	var tokens []entity.Token
 	var total int64
 
+	reqEntity := toSessionPageRequest(req)
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error {
 		var err error
-		tokens, err = s.tokenRep.AllByRequest(ctx, req)
+		tokens, err = s.tokenRep.AllByRequest(ctx, reqEntity)
 		if err != nil {
 			return errors.WithMessage(err, "get all tokens")
 		}
@@ -89,7 +94,7 @@ func (s Token) All(ctx context.Context, req domain.SessionPageRequest) (*domain.
 	})
 	group.Go(func() error {
 		var err error
-		total, err = s.tokenRep.Count(ctx, req.Query)
+		total, err = s.tokenRep.Count(ctx, reqEntity.Query)
 		if err != nil {
 			return errors.WithMessage(err, "count all tokens")
 		}
@@ -125,4 +130,27 @@ func (s Token) Revoke(ctx context.Context, id int) error {
 		return errors.WithMessage(err, "token update status")
 	}
 	return nil
+}
+
+func toSessionPageRequest(req domain.SessionPageRequest) entity.SessionPageRequest {
+	return entity.SessionPageRequest{
+		Limit:  req.Limit,
+		Offset: req.Offset,
+		Order:  toOrderParams(req.Order),
+		Query:  toSessionQuery(req.Query),
+	}
+}
+
+func toSessionQuery(q *domain.SessionQuery) *entity.SessionQuery {
+	if q == nil {
+		return nil
+	}
+
+	return &entity.SessionQuery{
+		Id:        q.Id,
+		UserId:    q.UserId,
+		Status:    q.Status,
+		CreatedAt: toDateFromToParams(q.CreatedAt),
+		ExpiredAt: toDateFromToParams(q.ExpiredAt),
+	}
 }
