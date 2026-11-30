@@ -17,8 +17,12 @@ type AuditResponse struct {
 }
 
 type AuditPageRequest struct {
-	LimitOffestParams
+	LimitOffsetParams
 
+	AuditRequest
+}
+
+type AuditRequest struct {
 	Order *OrderParams // Параметры сортировки
 	Query *AuditQuery  // Параметры выборки
 }

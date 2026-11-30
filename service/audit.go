@@ -15,8 +15,8 @@ import (
 
 type AuditRepository interface {
 	Insert(ctx context.Context, log entity.Audit) (int, error)
-	AllByRequest(ctx context.Context, req domain.AuditPageRequest) ([]entity.Audit, error)
-	Count(ctx context.Context, reqQuery *domain.AuditQuery) (int64, error)
+	AllByRequest(ctx context.Context, req entity.AuditPageRequest) ([]entity.Audit, error)
+	Count(ctx context.Context, reqQuery *entity.AuditQuery) (int64, error)
 }
 
 type AuditEventRepository interface {
@@ -95,13 +95,18 @@ func (s Audit) SaveAuditAsync(ctx context.Context, userId int64, message string,
 }
 
 func (s Audit) All(ctx context.Context, req domain.AuditPageRequest) (*domain.AuditResponse, error) {
+	if req.Order == nil {
+		req.Order = defaultOrder()
+	}
+
 	var logs []entity.Audit
 	var total int64
 
+	reqEntity := toAuditPageRequest(req)
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error {
 		var err error
-		logs, err = s.auditRep.AllByRequest(ctx, req)
+		logs, err = s.auditRep.AllByRequest(ctx, reqEntity)
 		if err != nil {
 			return errors.WithMessage(err, "get all audit")
 		}
@@ -109,7 +114,7 @@ func (s Audit) All(ctx context.Context, req domain.AuditPageRequest) (*domain.Au
 	})
 	group.Go(func() error {
 		var err error
-		total, err = s.auditRep.Count(ctx, req.Query)
+		total, err = s.auditRep.Count(ctx, reqEntity.Query)
 		if err != nil {
 			return errors.WithMessage(err, "count all audit")
 		}
@@ -179,4 +184,26 @@ func (s Audit) SetEvents(ctx context.Context, req []domain.SetAuditEvent) error 
 	}
 
 	return nil
+}
+
+func toAuditPageRequest(req domain.AuditPageRequest) entity.AuditPageRequest {
+	return entity.AuditPageRequest{
+		Limit:  req.Limit,
+		Offset: req.Offset,
+		Order:  toOrderParams(req.Order),
+		Query:  toAuditQuery(req.Query),
+	}
+}
+
+func toAuditQuery(q *domain.AuditQuery) *entity.AuditQuery {
+	if q == nil {
+		return nil
+	}
+
+	return &entity.AuditQuery{
+		Id:        q.Id,
+		UserId:    q.UserId,
+		Message:   q.Message,
+		CreatedAt: toDateFromToParams(q.CreatedAt),
+	}
 }

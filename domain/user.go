@@ -32,10 +32,19 @@ type UserQuery struct {
 }
 
 type UsersPageRequest struct {
-	LimitOffestParams
+	LimitOffsetParams
+	UsersRequest
+}
+
+type UsersRequest struct {
+	RoleAllRequest
 
 	Order *OrderParams // Параметры сортировки
 	Query *UserQuery   // Параметры выборки
+}
+
+type GetProfileRequest struct {
+	ApplicationGroupRequest
 }
 
 type AdminUserShort struct {

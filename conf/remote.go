@@ -80,6 +80,7 @@ type BlockInactiveWorker struct {
 }
 
 type Permission struct {
-	Key  string `schema:"Ключ прав"`
-	Name string `schema:"Пользовательское название"`
+	Key              string `schema:"Ключ прав"`
+	Name             string `schema:"Пользовательское название"`
+	ApplicationGroup string `schema:"Группа приложения"`
 }
