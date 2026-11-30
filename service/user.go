@@ -134,7 +134,7 @@ func (u User) GetProfileById(ctx context.Context, applicationGroup string, userI
 
 	roleIds = make([]int, 0)
 	for _, r := range roleList {
-		if applicationGroup == "" || r.ApplicationGroup == applicationGroup {
+		if applicationGroup == "" || r.ApplicationGroup == "" || r.ApplicationGroup == applicationGroup {
 			roleIds = append(roleIds, r.Id)
 			roleNames = append(roleNames, r.Name)
 		}
@@ -474,7 +474,7 @@ func mergePermissions(roles []entity.Role, applicationGroup string) []string {
 	permList := make([]string, 0)
 
 	for _, role := range roles {
-		if applicationGroup != "" && role.ApplicationGroup != applicationGroup {
+		if role.ApplicationGroup != "" && applicationGroup != "" && role.ApplicationGroup != applicationGroup {
 			continue
 		}
 
