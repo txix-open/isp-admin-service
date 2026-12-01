@@ -23,7 +23,7 @@ type Remote struct {
 	Database            dbx.Config          `schema:"Настройка подключения к БД"`
 	ExpireSec           int                 `validate:"required" schema:"Время жизни токена в секундах,in seconds"`
 	UiDesign            UIDesign            `schema:"Кастомизация интерфейса"`
-	IdleTimeoutMs       int                 `schema:"Время бездействия пользователя,в милисекундах, после указанного времени пользователь будет разлогирован из интерфейса в браузере, по умолчанию отключено" schemaGen:"uiExposed"`
+	IdleTimeoutMs       int                 `schema:"Время бездействия пользователя,в милисекундах, после указанного времени пользователь будет разлогирован из интерфейса в браузере, по умолчанию отключено"`
 	Oauth               *Oauth              `schema:"OAuth авторизация"`
 	LogLevel            log.Level           `schemaGen:"logLevel" schema:"Уровень логирования"`
 	AntiBruteforce      AntiBruteforce      `schema:"Настройки антибрут для admin login"`
