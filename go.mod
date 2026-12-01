@@ -8,7 +8,7 @@ require (
 	github.com/iancoleman/strcase v0.3.0
 	github.com/stretchr/testify v1.12.1
 	github.com/txix-open/bgjob v1.6.0
-	github.com/txix-open/isp-kit v1.76.0
+	github.com/txix-open/isp-kit v1.77.1
 	github.com/txix-open/jsonschema v1.3.0
 	golang.org/x/crypto v0.59.0
 	golang.org/x/sync v0.25.0
