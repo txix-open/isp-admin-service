@@ -1,9 +1,10 @@
 package routes
 
 import (
+	"net/http"
+
 	"isp-admin-service/controller"
 	"isp-admin-service/docs"
-	"net/http"
 
 	"github.com/txix-open/isp-kit/cluster"
 	"github.com/txix-open/isp-kit/common_endpoints"
@@ -84,12 +85,14 @@ func endpointDescriptors(c Controllers) []cluster.EndpointDescriptor {
 		{
 			Path:       "admin/user/get_users",
 			Inner:      true,
+			Extra:      cluster.RequireAdminPermission("user_view"),
 			Handler:    c.User.GetUsers,
 			HttpMethod: http.MethodPost,
 		},
 		{
 			Path:       "admin/user/get_all_users",
 			Inner:      true,
+			Extra:      cluster.RequireAdminPermission("user_view"),
 			Handler:    c.User.GetAllUsers,
 			HttpMethod: http.MethodPost,
 		},
@@ -124,12 +127,14 @@ func endpointDescriptors(c Controllers) []cluster.EndpointDescriptor {
 		{
 			Path:       "admin/user/get_by_id",
 			Inner:      true,
+			Extra:      cluster.RequireAdminPermission("user_view"),
 			Handler:    c.User.GetById,
 			HttpMethod: http.MethodPost,
 		},
 		{
 			Path:       "admin/user/change_password",
 			Inner:      true,
+			Extra:      cluster.RequireAdminPermission("profile_change_password"),
 			Handler:    c.User.ChangePassword,
 			HttpMethod: http.MethodPost,
 		},
